@@ -434,7 +434,7 @@ profileView=function(){
 const mptExperienceBaseLoad=loadData;
 loadData=async function(){
   await mptExperienceBaseLoad();
-  if(!state.session||state.role==='admin'||!state.wedding)return;
+  if(!state.session||(state.role==='admin'&&!plannerWeddingWorkspace())||!state.wedding)return;
   if(hasFeature('organizacao-casa')){
     const result=await Promise.all([safeQuery(sb.from('home_gift_share_links').select('*').eq('wedding_id',state.wedding.id)),safeQuery(sb.from('home_gift_reservations').select('*').eq('wedding_id',state.wedding.id))]);
     state.homeGiftShare=result[0][0]||null;state.homeGiftReservations=result[1];
@@ -444,7 +444,7 @@ loadData=async function(){
 // ROUTES
 const mptExperienceBaseViewFor=viewFor;
 viewFor=function(r){
-  if(state.role==='client'&&r==='meus-dados'&&hasFeature('meus-dados'))return mptGoldView();
+  if((state.role==='client'||plannerWeddingWorkspace())&&r==='meus-dados'&&hasFeature('meus-dados'))return mptGoldView();
   return mptExperienceBaseViewFor(r);
 };
 
