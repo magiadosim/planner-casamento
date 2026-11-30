@@ -935,7 +935,7 @@ guestsView=function(){
 const plannerBaseLoadData=loadData;
 loadData=async function(){
   await plannerBaseLoadData();
-  if(!state.session)return;
+  if(!state.session||plannerWeddingWorkspace())return;
   if(state.role==='admin'){
     const {data,error}=await sb.from('support_tickets').select('*').order('created_at',{ascending:false});
     if(error){console.warn(error);state.tickets=[];}else state.tickets=data||[];
@@ -949,7 +949,7 @@ loadData=async function(){
 const plannerBaseShellView=shellView;
 shellView=function(r,content){
   let html=plannerBaseShellView(r,content);
-  if(state.role==='admin'){
+  if(state.role==='admin'&&!plannerWeddingWorkspace()){
     const active=r==='chamados'?' active':'';
     html=html.replace(
       '</nav>',
@@ -2326,11 +2326,11 @@ function premiumPreviewView(slug){
 }
 const plannerBaseViewFor=viewFor;
 viewFor=function(r){
-  if(r==='festa-casamento'&&state.role==='client')return hasFeature('meu-casamento')?festaHubView():lockedView('meu-casamento');
+  if(r==='festa-casamento'&&(state.role==='client'||plannerWeddingWorkspace()))return hasFeature('meu-casamento')?festaHubView():lockedView('meu-casamento');
   if(r==='premium'&&state.role==='client')return premiumHubView();
-  if(r==='cerimonial'&&state.role==='client')return hasFeature('cerimonial')?ceremonyView():premiumPreviewView('cerimonial');
-  if(r==='organizacao-casa'&&state.role==='client')return hasFeature('organizacao-casa')?homeOrganizationView():premiumPreviewView('organizacao-casa');
-  if(r==='lua-de-mel'&&state.role==='client'&&!hasFeature('lua-de-mel'))return premiumPreviewView('lua-de-mel');
+  if(r==='cerimonial'&&(state.role==='client'||plannerWeddingWorkspace()))return hasFeature('cerimonial')?ceremonyView():premiumPreviewView('cerimonial');
+  if(r==='organizacao-casa'&&(state.role==='client'||plannerWeddingWorkspace()))return hasFeature('organizacao-casa')?homeOrganizationView():premiumPreviewView('organizacao-casa');
+  if(r==='lua-de-mel'&&(state.role==='client'||plannerWeddingWorkspace())&&!hasFeature('lua-de-mel'))return premiumPreviewView('lua-de-mel');
   if(r==='suporte'&&state.role==='client')return supportView();
   if(r==='chamados'&&state.role==='admin')return adminTicketsView();
   return plannerBaseViewFor(r);
@@ -2533,7 +2533,7 @@ const secureRsvpBaseLoadData=loadData;
 loadData=async function(){
   await secureRsvpBaseLoadData();
   state.rsvpInvites=[];
-  if(!state.session||state.role==='admin'||!state.wedding?.id)return;
+  if(!state.session||(state.role==='admin'&&!plannerWeddingWorkspace())||!state.wedding?.id)return;
 
   const {data,error}=await sb
     .from('rsvp_invites')
