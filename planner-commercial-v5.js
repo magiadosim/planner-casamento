@@ -128,6 +128,7 @@ adminClientCard=function(c){
       '<div class="field"><label>Validade</label><input class="input planner-plain-input" name="access_expires_at" type="date" value="'+esc(c.access_expires_at||'')+'"></div>'+
     '</div>'+
     '<div class="field"><label>Observações internas</label><textarea class="input planner-plain-input planner-admin-notes" name="notes">'+esc(c.admin_notes||'')+'</textarea></div>'+
+    '<div class="action-row"><button type="button" class="btn-primary" data-manage-planner-wedding="'+esc(c.id)+'">Gerenciar casamento</button></div>'+
     plannerAdminEditForm(c)+
     '<div class="action-row"><span class="small muted save-status"></span><button type="button" class="btn-danger" data-delete-planner-client="'+c.id+'">Excluir cliente</button><button class="btn-primary admin-save-client" data-client-id="'+c.id+'">Salvar alterações</button></div>'+
   '</div>';
@@ -160,7 +161,7 @@ adminView=function(){
 const mptV5BaseLoadData=loadData;
 loadData=async function(){
   await mptV5BaseLoadData();
-  if(!state.session)return;
+  if(!state.session||plannerWeddingWorkspace())return;
 
   if(state.role==='admin'){
     const res=await sb.from('planner_purchase_claims').select('*').order('created_at',{ascending:false});
@@ -373,7 +374,7 @@ bind=function(){
 
 
 function mptContextSidebar(r){
-  if(state.role!=='client')return '';
+  if(state.role!=='client'&&!plannerWeddingWorkspace())return '';
 
   const active=r.startsWith('fornecedores/')?'fornecedores':r;
   const weddingRoutes=['festa-casamento',...weddingPartyNav.map(x=>x[0])];
@@ -926,5 +927,34 @@ document.addEventListener('click',event=>{
   }else{
     window.addEventListener('hashchange',()=>requestAnimationFrame(focusClientSearch),{once:true});
     goto('admin');
+  }
+});
+
+document.addEventListener('click',async event=>{
+  const open=event.target.closest('[data-manage-planner-wedding]');
+  const close=event.target.closest('[data-close-managed-wedding]');
+  if(state.role!=='admin'||state.loading||(!open&&!close))return;
+  state.loading=true;
+  state.managedWeddingClientId=open?.dataset.managePlannerWedding||null;
+  state.wedding=null;
+  render();
+  let unavailable=false;
+  try{
+    await loadData();
+    if(open&&!state.wedding){
+      unavailable=true;
+      state.managedWeddingClientId=null;
+      await loadData();
+    }
+  }catch(error){
+    console.error(error);
+    unavailable=true;
+    state.managedWeddingClientId=null;
+    state.wedding=null;
+  }finally{
+    state.loading=false;
+    goto(plannerWeddingWorkspace()?'dashboard':'admin');
+    render();
+    if(unavailable)toast('Não foi possível abrir o casamento. Confira se o casal já tem um casamento cadastrado.');
   }
 });
