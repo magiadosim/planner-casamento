@@ -154,7 +154,7 @@ function mptV5AdminClaimsPanel(){
 const mptV5BaseAdminView=adminView;
 adminView=function(){
   const html=mptV5BaseAdminView();
-  return html.replace('<div class="grid grid-4 planner-admin-kpis">','<section class="card card-pad"><h2>Assessoria Personalizada</h2><button class="btn-secondary" type="button" data-open-advisory-agenda>Gerenciar agenda da assessoria</button></section>'+plannerAdminCreateForm()+plannerClientSearchView()+mptV5AdminClaimsPanel()+'<div class="grid grid-4 planner-admin-kpis">');
+  return html.replace('<div class="grid grid-4 planner-admin-kpis">','<section class="card card-pad"><h2>Assessoria Personalizada</h2><button class="btn-secondary" type="button" data-open-advisory-agenda>Gerenciar agenda da assessoria</button></section>'+plannerSignupControl()+plannerAdminCreateForm()+plannerClientSearchView()+mptV5AdminClaimsPanel()+'<div class="grid grid-4 planner-admin-kpis">');
 };
 
 const mptV5BaseLoadData=loadData;
@@ -869,3 +869,46 @@ render=function(){
     mptOpenAdvisoryAgenda(id);
   }
 };
+
+let plannerSignupsOpen=null;
+const plannerSignupFields=signupFields;
+signupFields=function(){
+  if(plannerSignupsOpen===false)return '<p role="status">Novos cadastros estão temporariamente pausados. Se você já tem uma conta, entre normalmente.</p>';
+  return plannerSignupFields();
+};
+
+function plannerSignupControl(){
+  const label=plannerSignupsOpen===null?'Consultando situação…':plannerSignupsOpen?'Cadastros abertos':'Cadastros pausados';
+  const button=plannerSignupsOpen===null?'':`<button type="button" class="btn-secondary" data-planner-toggle-signups>${plannerSignupsOpen?'Pausar novos cadastros':'Reabrir novos cadastros'}</button>`;
+  return `<section class="card card-pad"><h2>Novos cadastros</h2><p data-planner-signup-state role="status">${label}</p>${button}</section>`;
+}
+
+document.addEventListener('click',async event=>{
+  const button=event.target.closest('[data-planner-toggle-signups]');
+  if(!button||plannerSignupsOpen===null)return;
+  const next=!plannerSignupsOpen;
+  const message=document.querySelector('[data-planner-signup-state]');
+  button.disabled=true;
+  try{
+    const {data,error}=await sb.rpc('planner_set_signups_open',{accepting:next});
+    if(error||typeof data!=='boolean')throw error||new Error('Situação inválida.');
+    plannerSignupsOpen=data;
+    message.textContent=data?'Cadastros abertos':'Cadastros pausados';
+    button.textContent=data?'Pausar novos cadastros':'Reabrir novos cadastros';
+  }catch{
+    message.textContent='Não foi possível alterar os cadastros. Tente novamente.';
+  }finally{
+    button.disabled=false;
+  }
+});
+
+(async()=>{
+  try{
+    const {data,error}=await sb.rpc('planner_signups_open');
+    if(error||typeof data!=='boolean')return;
+    plannerSignupsOpen=data;
+    if((!state.session&&data===false)||document.querySelector('[data-planner-signup-state]'))render();
+  }catch(error){
+    console.warn('Não foi possível consultar novos cadastros.',error);
+  }
+})();
