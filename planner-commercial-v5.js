@@ -677,7 +677,7 @@ function mptAdvisoryDayKey(date){
   return values.year+'-'+values.month+'-'+values.day;
 }
 
-function mptAdvisoryCalendar(dialog,onSelect){
+function mptAdvisoryCalendar(dialog,onSelect,manager){
   const today=mptAdvisoryDayKey(new Date());
   const [year,month]=today.split('-').map(Number);
   const view=new Date(Date.UTC(year,month-1,1));
@@ -686,6 +686,7 @@ function mptAdvisoryCalendar(dialog,onSelect){
   const publish=dialog.querySelector('#mpt-advisory-publish');
   let selected='';
   let entries=[];
+  let initialized=false;
 
   function draw(){
     const year=view.getUTCFullYear();
@@ -698,11 +699,11 @@ function mptAdvisoryCalendar(dialog,onSelect){
     for(let day=1;day<=numberOfDays;day++){
       const key=new Date(Date.UTC(year,month,day)).toISOString().slice(0,10);
       const scheduled=occupied.has(key);
-      cells.push(`<button type="button" class="${key===selected?'btn-primary':'btn-secondary'}" style="width:100%;min-width:0;min-height:38px;padding:3px" data-advisory-day="${key}" aria-label="${esc(mptAdvisoryDate(key+'T12:00:00-03:00').split(' às ')[0])}${scheduled?', com horários':''}" aria-pressed="${key===selected}" ${key<today&&!scheduled?'disabled':''}>${day}${scheduled?'<span aria-hidden="true"> •</span>':''}</button>`);
+      cells.push(`<button type="button" class="${key===selected?'btn-primary':'btn-secondary'}" style="width:100%;min-width:0;min-height:38px;padding:3px" data-advisory-day="${key}" aria-label="${esc(mptAdvisoryDate(key+'T12:00:00-03:00').split(' às ')[0])}${scheduled?', com horários':''}" aria-pressed="${key===selected}" ${(manager?key<today&&!scheduled:!scheduled)?'disabled':''}>${day}${scheduled?'<span aria-hidden="true"> •</span>':''}</button>`);
     }
     panel.querySelector('[data-advisory-days]').innerHTML=cells.join('');
     selection.textContent=selected?mptAdvisoryDate(selected+'T12:00:00-03:00').split(' às ')[0]:'Selecione um dia no calendário.';
-    publish.hidden=!selected||selected<today;
+    if(publish)publish.hidden=!selected||selected<today;
   }
 
   panel.addEventListener('click',event=>{
@@ -719,7 +720,15 @@ function mptAdvisoryCalendar(dialog,onSelect){
   draw();
   return {
     get day(){return selected;},
-    setEntries(slots){entries=slots;draw();}
+    setEntries(slots){
+      entries=slots;
+      if(!initialized&&!manager&&slots.length){
+        const [year,month]=mptAdvisoryDayKey(new Date(slots[0].starts_at)).split('-').map(Number);
+        view.setUTCFullYear(year,month-1,1);
+      }
+      initialized=true;
+      draw();
+    }
   };
 }
 
@@ -733,7 +742,8 @@ function mptOpenAdvisoryAgenda(paymentId=null){
   dialog.innerHTML=`<div class="card card-pad">
     <div class="action-row" style="justify-content:space-between"><h2 id="mpt-advisory-title">Agenda da assessoria</h2><button type="button" class="btn-secondary" data-advisory-dismiss>Fechar</button></div>
     <p>${manager?'Publique horários de uma hora. Horário de Brasília.':'Sessão individual de 1 hora por R$ 199,90. Horário de Brasília.'}</p>
-    ${manager?`<section data-advisory-calendar aria-label="Calendário da assessoria">
+    ${manager?'':'<section data-advisory-reservations hidden><h3>Minhas reservas</h3><div class="grid" data-advisory-reservation-list></div></section>'}
+    <section data-advisory-calendar aria-label="Calendário da assessoria">
       <div style="display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;text-align:center;margin-bottom:8px">
         <button type="button" class="btn-secondary" data-advisory-month="-1" aria-label="Mês anterior">‹</button>
         <strong data-advisory-month aria-live="polite"></strong>
@@ -742,9 +752,9 @@ function mptOpenAdvisoryAgenda(paymentId=null){
       <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center;margin-bottom:4px" aria-hidden="true"><span>Dom</span><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span></div>
       <div data-advisory-days style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px"></div>
       <p data-advisory-selection aria-live="polite"></p>
-      <button type="button" class="btn-secondary" data-advisory-all>Ver todos os horários</button>
+      ${manager?'<button type="button" class="btn-secondary" data-advisory-all>Ver todos os horários</button>':''}
       </section>
-      <form id="mpt-advisory-publish" hidden>
+      ${manager?`<form id="mpt-advisory-publish" hidden>
         <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px">
           <div class="field"><label for="mpt-advisory-start">Disponível das</label><input id="mpt-advisory-start" class="input" name="start" type="time" required style="min-width:0;width:100%"></div>
           <div class="field"><label for="mpt-advisory-end">Até</label><input id="mpt-advisory-end" class="input" name="end" type="time" required style="min-width:0;width:100%"></div>
@@ -761,12 +771,25 @@ function mptOpenAdvisoryAgenda(paymentId=null){
   const list=dialog.querySelector('[data-advisory-list]');
   let loading=false;
   let slots=[];
-  function showSlots(day){
-    const visible=day?slots.filter(slot=>mptAdvisoryDayKey(new Date(slot.starts_at))===day):slots;
-    list.innerHTML=visible.map(slot=>mptAdvisorySlot(slot,manager,paymentId)).join('');
-    status.textContent=visible.length?'':day?'Nenhum horário neste dia.':'Nenhum horário disponível no momento.';
+  const reservations=dialog.querySelector('[data-advisory-reservations]');
+  const reservationList=dialog.querySelector('[data-advisory-reservation-list]');
+  function availableSlots(){
+    return manager?slots:slots.filter(slot=>slot.status==='open');
   }
-  const calendar=manager?mptAdvisoryCalendar(dialog,showSlots):null;
+  function showSlots(day){
+    const available=availableSlots();
+    const visible=day?available.filter(slot=>mptAdvisoryDayKey(new Date(slot.starts_at))===day):manager?available:[];
+    list.innerHTML=visible.map(slot=>mptAdvisorySlot(slot,manager,paymentId)).join('');
+    status.textContent=visible.length||(!manager&&!day&&available.length)?'':day?'Nenhum horário disponível neste dia.':'Nenhum horário disponível no momento.';
+  }
+  function showReservations(){
+    if(!reservations)return;
+    const booked=slots.filter(slot=>slot.status!=='open');
+    if(paymentId)booked.sort((left,right)=>Number(right.id===paymentId)-Number(left.id===paymentId));
+    reservations.hidden=!booked.length;
+    reservationList.innerHTML=booked.map(slot=>mptAdvisorySlot(slot,false,paymentId)).join('');
+  }
+  const calendar=mptAdvisoryCalendar(dialog,showSlots,manager);
 
   async function refresh(action='list',slotId=null,startTime=null){
     if(loading)return;
@@ -776,14 +799,14 @@ function mptOpenAdvisoryAgenda(paymentId=null){
       const {data,error}=await sb.rpc('planner_advisory_agenda',{action,slot_id:slotId,start_time:startTime});
       if(error)throw error;
       slots=data;
-      calendar?.setEntries(slots);
-      showSlots(calendar?.day);
+      showReservations();
+      showSlots(calendar.day);
     }catch(error){
       status.textContent=error.message||'Não foi possível atualizar a agenda. Tente novamente.';
     }finally{
       loading=false;
       dialog.querySelectorAll('button:not([data-advisory-day])').forEach(button=>button.disabled=false);
-      calendar?.setEntries(slots);
+      calendar.setEntries(availableSlots());
     }
   }
   dialog.addEventListener('submit',async event=>{
