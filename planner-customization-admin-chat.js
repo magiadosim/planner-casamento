@@ -1,4 +1,4 @@
-/* MAGIA PARA TODOS — planos editáveis, WhatsApp e chamados */
+/* MAGIA PARA TODOS — planos editáveis, contato e chamados */
 
 /* CATÁLOGO DE PLANOS */
 async function mptLoadAdminCatalog(){
@@ -108,8 +108,8 @@ async function mptSavePlan(id){
   btn.disabled=false;btn.textContent='Salvar plano';
 }
 
-/* WHATSAPP */
-const MPT_WHATSAPP_URL='https://wa.me/5521984629190?text=Ol%C3%A1%21%20Estou%20entrando%20em%20contato%20pelo%20meu%20Planner%20Magia%20Para%20Todos.';
+/* CONTATO */
+const MPT_CONTACT_EMAIL_URL='mailto:amagiadosim2026@gmail.com?subject=Contato%20pelo%20Planner%20Magia%20Para%20Todos';
 
 /* CHAMADOS */
 function mptTicketStatusLabel(status){return status==='Concluído'?'Encerrado':status;}
@@ -170,12 +170,12 @@ shellView=function(r,content){
   let html=mptBaseShellView(r,content);
 
   if(state.role!=='admin'){
-    const whatsappLink=`<a href="${MPT_WHATSAPP_URL}" target="_blank" rel="noopener noreferrer" class="nav-item mpt-whatsapp-link">${icons.meeting}<span>Fale com a gente</span></a>`;
-    html=html.replace('<nav class="nav">',`<nav class="nav">${whatsappLink}`);
+    const contactLink=`<a href="${MPT_CONTACT_EMAIL_URL}" class="nav-item mpt-contact-link">${icons.meeting}<span>Fale com a gente</span></a>`;
+    html=html.replace('<nav class="nav">',`<nav class="nav">${contactLink}`);
 
     html=html.replace(
       '<div class="mobile-more-section-title">Conta e ajuda</div>',
-      `<div class="mobile-more-section-title">Conta e ajuda</div><div class="mobile-more-grid"><a class="mobile-more-item" href="${MPT_WHATSAPP_URL}" target="_blank" rel="noopener noreferrer"><span class="mobile-more-icon">${icons.meeting}</span><span>WhatsApp</span></a></div>`
+      `<div class="mobile-more-section-title">Conta e ajuda</div><div class="mobile-more-grid"><a class="mobile-more-item" href="${MPT_CONTACT_EMAIL_URL}"><span class="mobile-more-icon">${icons.meeting}</span><span>Fale com a gente</span></a></div>`
     );
   }
 
