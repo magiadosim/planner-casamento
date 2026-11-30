@@ -435,8 +435,9 @@ guestsView=function(){
 };
 
 // DOCUMENTOS
+const plannerDocumentUploadsEnabled=false;
 function openPlannerDocumentEditor(){
-  if(!requireWedding())return;
+  if(!plannerDocumentUploadsEnabled||!requireWedding())return;
   const body=
     plannerField('Nome do documento','name','','text','required')+
     plannerSelect('Tipo','document_type',['Contrato','Pagamento','Outro'],'Outro')+
@@ -474,9 +475,9 @@ async function deletePlannerDocument(id){
 }
 docsView=function(){
   const items=state.docs.filter(d=>state.docFilter==='Todos'||d.type===state.docFilter);
-  return `<div class="page"><div class="page-head"><div><h1>Documentos</h1><p>Envie e organize contratos, comprovantes e outros arquivos.</p></div><button class="btn-primary" id="upload-doc-client">+ Enviar documento</button></div>
+  return `<div class="page"><div class="page-head"><div><h1>Documentos</h1><p>${plannerDocumentUploadsEnabled?'Envie e organize arquivos do casamento.':'O envio de novos documentos está temporariamente pausado.'}</p></div>${plannerDocumentUploadsEnabled?'<button class="btn-primary" id="upload-doc-client">+ Enviar documento</button>':''}</div>
   <div class="filters">${['Todos','Contrato','Pagamento','Outro'].map(f=>`<button class="filter-btn ${state.docFilter===f?'active':''}" data-doc-filter="${f}">${f}</button>`).join('')}</div>
-  <div class="card list-card">${items.length?items.map(d=>`<div class="list-row planner-doc-action-row"><div class="doc-icon">${icons.file}</div><div class="vendor-name"><strong>${esc(d.name)}</strong><span>Arquivo do casamento</span></div><div class="doc-type small muted">${esc(d.type)}</div><div class="doc-date small muted">${esc(d.date)}</div><div class="planner-row-actions"><button class="btn-secondary" data-view-doc="${d.id}">Visualizar</button><button class="btn-danger" data-delete-doc-client="${d.id}">Excluir</button></div></div>`).join(''):emptyState('Ainda não há documentos.','Envie seu primeiro arquivo.')}</div></div>`;
+  <div class="card list-card">${items.length?items.map(d=>`<div class="list-row planner-doc-action-row"><div class="doc-icon">${icons.file}</div><div class="vendor-name"><strong>${esc(d.name)}</strong><span>Arquivo do casamento</span></div><div class="doc-type small muted">${esc(d.type)}</div><div class="doc-date small muted">${esc(d.date)}</div><div class="planner-row-actions"><button class="btn-secondary" data-view-doc="${d.id}">Visualizar</button><button class="btn-danger" data-delete-doc-client="${d.id}">Excluir</button></div></div>`).join(''):emptyState('Ainda não há documentos.',plannerDocumentUploadsEnabled?'Envie seu primeiro arquivo.':'Os arquivos do casamento aparecerão aqui.')}</div></div>`;
 };
 
 // OUTROS GASTOS / LUA DE MEL
