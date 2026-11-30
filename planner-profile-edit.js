@@ -8,6 +8,7 @@ profileView=function(){
   const email=`<form class="card card-pad" id="editable-email-form"><div class="card-title"><h2>Alterar e-mail</h2></div><p class="small muted">E-mail atual: ${esc(state.user?.email||'')}</p>${plannerField('Novo e-mail','email','','email','required autocomplete="email"')}<p class="small muted">Após solicitar a troca, confira as caixas de entrada do e-mail atual e do novo e-mail para confirmar a alteração.</p><button class="btn-primary" type="submit">Solicitar troca de e-mail</button><p role="status" class="small muted" data-form-status></p></form>`;
   const password=`<form class="card card-pad" id="editable-password-form"><div class="card-title"><h2>Alterar senha</h2></div>${plannerField('Nova senha','password','','password','required minlength="8" autocomplete="new-password"')}${plannerField('Confirmar nova senha','confirm_password','','password','required minlength="8" autocomplete="new-password"')}<p class="small muted">Use pelo menos 8 caracteres. A senha atual não é exibida.</p><button class="btn-primary" type="submit">Salvar nova senha</button><p role="status" class="small muted" data-form-status></p></form>`;
   const photo=w?`<section class="card card-pad planner-photo-card"><div class="card-title"><h2>Foto do casal</h2></div><div class="planner-photo-row"><div id="planner-photo-preview" class="planner-photo-preview">♡</div><div class="planner-photo-actions"><input class="input" id="planner-couple-photo-file" aria-label="Escolher foto do casal" type="file" accept="image/jpeg,image/png,image/webp"><button class="btn-primary" id="planner-upload-couple-photo">Atualizar foto do casal</button></div></div></section>`:'';
+  if(plannerWeddingWorkspace())return `<div class="page"><h1>Perfil do casamento</h1><div class="grid grid-2 planner-editable-profile">${wedding}${photo}</div></div>`;
   const coupleProfiles=state.role==='admin'?'<div class="action-row"><button type="button" class="btn-primary" data-open-couple-profiles>Editar perfis dos casais</button></div>':'';
   return `<div class="page"><div class="page-head"><div><h1>Perfil</h1><p>Atualize seus dados, as informações do casamento e seu acesso.</p></div></div>${coupleProfiles}<div class="grid grid-2 planner-editable-profile">${personal}${access}${wedding}<div class="planner-profile-stack">${email}${password}${photo}</div></div></div>`;
 };
@@ -34,6 +35,7 @@ bind=function(){
     f.id=state.wedding.id;f.guests=Number(f.guests||0);f.budget=Number(f.budget||0);
     const {data,error}=await sb.rpc('save_planner_profile',{p_data:null,p_wedding:f});
     if(error)throw Error('Não foi possível salvar os dados do casamento.');
+    if(state.wedding?.id!==f.id)return;
     state.wedding={...state.wedding,...data.wedding};toast('Dados do casamento atualizados.');render();
   });
   bindPlannerProfileForm('editable-email-form',async(f,form,status)=>{
