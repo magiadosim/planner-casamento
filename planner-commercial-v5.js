@@ -30,11 +30,6 @@ function mptV5ProofWhatsAppUrl(){
   return 'https://wa.me/'+MPT_V5_WHATSAPP+'?text='+encodeURIComponent(message);
 }
 
-function mptV5AdvisoryUrl(){
-  const couple=state.wedding?.couple_name||state.profile?.full_name||'Cliente';
-  const message='Olá! Quero agendar a Assessoria Personalizada do Magia Para Todos no valor de R$ 199,90. Cliente: '+couple+'.';
-  return 'https://wa.me/'+MPT_V5_WHATSAPP+'?text='+encodeURIComponent(message);
-}
 
 function mptV5CountdownText(activateAt){
   if(!activateAt)return '02:00';
@@ -88,7 +83,7 @@ function mptV5AccessPage(){
         '<p class="mpt-v5-legal-note">Ao contratar, você concorda com os <a href="termos.html" target="_blank" rel="noopener">Termos de Uso</a> e a <a href="privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a>.</p>'+
       '</section>'+
       '<aside class="card mpt-v5-advisory">'+
-        '<span>ATENDIMENTO OPCIONAL</span><h2>Assessoria Personalizada</h2><p>Reunião individual de até 1 hora por chamada/Google Meet para organizar prioridades, cronograma e próximos passos.</p><strong>'+MPT_V5_ADVISORY_PRICE+'</strong><a class="btn-secondary" href="'+mptV5AdvisoryUrl()+'" target="_blank" rel="noopener">Agendar assessoria</a>'+
+        '<span>ATENDIMENTO OPCIONAL</span><h2>Assessoria Personalizada</h2><p>Reunião individual de até 1 hora por chamada/Google Meet para organizar prioridades, cronograma e próximos passos.</p><strong>'+MPT_V5_ADVISORY_PRICE+'</strong><button type="button" class="btn-secondary" data-open-advisory-agenda>Agendar assessoria</button>'+
       '</aside>'+
     '</div>'+
   '</div>';
@@ -102,7 +97,7 @@ premiumHubView=function(){
   return '<div class="page mpt-v5-commercial-info">'+
     '<div class="page-head"><div><div class="eyebrow">ACESSO COMPLETO</div><h1>Seu Planner completo</h1><p>Não existem módulos extras para comprar: todas as ferramentas fazem parte do mesmo acesso semestral.</p></div></div>'+
     '<section class="card card-pad mpt-v5-active-plan"><div><span>VALOR DO ACESSO</span><h2>R$ 99,90 <small>por semestre</small></h2><p>Festa, Cerimonial, Casa, Lista de Presentes, Lua de Mel, financeiro e demais ferramentas incluídas.</p></div><span class="badge success">Acesso completo</span></section>'+
-    '<section class="card card-pad mpt-v5-active-advisory"><div><span>ASSESSORIA PERSONALIZADA</span><h2>R$ 199,90</h2><p>Serviço opcional de atendimento individual de até 1 hora.</p></div><a class="btn-primary" href="'+mptV5AdvisoryUrl()+'" target="_blank" rel="noopener">Agendar assessoria</a></section>'+
+    '<section class="card card-pad mpt-v5-active-advisory"><div><span>ASSESSORIA PERSONALIZADA</span><h2>R$ 199,90</h2><p>Serviço opcional de atendimento individual de até 1 hora.</p></div><button type="button" class="btn-primary" data-open-advisory-agenda>Agendar assessoria</button></section>'+
   '</div>';
 };
 
@@ -159,7 +154,7 @@ function mptV5AdminClaimsPanel(){
 const mptV5BaseAdminView=adminView;
 adminView=function(){
   const html=mptV5BaseAdminView();
-  return html.replace('<div class="grid grid-4 planner-admin-kpis">',plannerAdminCreateForm()+plannerClientSearchView()+mptV5AdminClaimsPanel()+'<div class="grid grid-4 planner-admin-kpis">');
+  return html.replace('<div class="grid grid-4 planner-admin-kpis">','<section class="card card-pad"><h2>Assessoria Personalizada</h2><button class="btn-secondary" type="button" data-open-advisory-agenda>Gerenciar agenda da assessoria</button></section>'+plannerAdminCreateForm()+plannerClientSearchView()+mptV5AdminClaimsPanel()+'<div class="grid grid-4 planner-admin-kpis">');
 };
 
 const mptV5BaseLoadData=loadData;
@@ -621,3 +616,125 @@ function bindPlannerClientSearch(){
   input.addEventListener('input',filter);
   filter();
 }
+
+/* Agenda da assessoria */
+const mptAdvisoryLabels={
+  open:'Disponível',requested:'Aguardando liberação da data',payment:'Aguardando pagamento Pix',
+  confirmed:'Data confirmada',closed:'Encerrado'
+};
+let mptAdvisoryDeepLinkOpened=false;
+
+function mptAdvisoryDate(value){
+  return new Intl.DateTimeFormat('pt-BR',{
+    timeZone:'America/Sao_Paulo',dateStyle:'full',timeStyle:'short'
+  }).format(new Date(value));
+}
+
+function mptAdvisoryPaymentLink(id){
+  const url=new URL(location.pathname,location.origin);
+  url.searchParams.set('assessoria',id);
+  return url.href;
+}
+
+function mptAdvisoryAction(label,action,id,primary=false){
+  return `<button type="button" class="${primary?'btn-primary':'btn-secondary'}" data-advisory-action="${action}" data-advisory-slot="${esc(id)}">${label}</button>`;
+}
+
+function mptAdvisorySlot(slot,manager,paymentId){
+  const id=slot.id;
+  let actions='';
+  if(manager){
+    if(slot.status==='requested')actions+=mptAdvisoryAction('Liberar data','release',id,true);
+    if(slot.status==='payment'){
+      actions+=mptAdvisoryAction('Confirmar Pix e data','confirm',id,true);
+      actions+=`<a class="btn-secondary" href="${esc(mptAdvisoryPaymentLink(id))}">Link de pagamento do casal</a>`;
+    }
+    if(['open','requested','payment'].includes(slot.status))actions+=mptAdvisoryAction('Encerrar horário','close',id);
+  }else if(slot.status==='open'){
+    actions=mptAdvisoryAction('Solicitar horário','request',id,true);
+  }else if(slot.status==='payment'){
+    actions=paymentId===id
+      ?`<p>Faça o Pix de <strong>R$ 199,90</strong> para ${esc(MPT_V5_PIX_KEY)}. Depois da conferência do Pix, a data será confirmada aqui.</p>
+        <div class="action-row"><button type="button" class="btn-secondary" data-advisory-copy>Copiar chave Pix</button><a class="btn-secondary" href="${esc(mptV5ProofWhatsAppUrlForAdvisory())}" target="_blank" rel="noopener">Enviar comprovante pelo WhatsApp</a></div>`
+      :`<a class="btn-primary" href="${esc(mptAdvisoryPaymentLink(id))}">Pagar assessoria por Pix</a>`;
+  }
+  return `<article class="card card-pad"><strong>${esc(mptAdvisoryDate(slot.starts_at))}</strong>
+    <p>${esc(mptAdvisoryLabels[slot.status])}${slot.client?' · '+esc(slot.client):''}</p>
+    <div class="action-row" style="flex-wrap:wrap">${actions}</div></article>`;
+}
+
+function mptV5ProofWhatsAppUrlForAdvisory(){
+  const message='Olá! Estou enviando o comprovante do Pix de R$ 199,90 da Assessoria Personalizada. Minha conta no Planner: '+(state.user?.email||'');
+  return 'https://wa.me/'+MPT_V5_WHATSAPP+'?text='+encodeURIComponent(message);
+}
+
+function mptOpenAdvisoryAgenda(paymentId=null){
+  if(document.getElementById('mpt-advisory-dialog'))return;
+  const manager=state.role==='admin';
+  const dialog=document.createElement('dialog');
+  dialog.id='mpt-advisory-dialog';
+  dialog.setAttribute('aria-labelledby','mpt-advisory-title');
+  dialog.style.cssText='box-sizing:border-box;width:min(92vw,640px);max-height:85dvh;overflow:auto;border:0;border-radius:16px;padding:0';
+  dialog.innerHTML=`<div class="card card-pad">
+    <div class="action-row" style="justify-content:space-between"><h2 id="mpt-advisory-title">Agenda da assessoria</h2><button type="button" class="btn-secondary" data-advisory-dismiss>Fechar</button></div>
+    <p>${manager?'Publique horários de uma hora. Horário de Brasília.':'Sessão individual de 1 hora por R$ 199,90. Horário de Brasília.'}</p>
+    ${manager?`<form id="mpt-advisory-publish" class="field"><label for="mpt-advisory-time">Data e hora</label><input id="mpt-advisory-time" class="input" name="start" type="datetime-local" required><button class="btn-primary">Publicar horário</button></form>`:''}
+    <p role="status" data-advisory-status>Carregando horários…</p>
+    <div class="grid" data-advisory-list></div>
+  </div>`;
+  document.body.append(dialog);
+  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+  const status=dialog.querySelector('[data-advisory-status]');
+  const list=dialog.querySelector('[data-advisory-list]');
+  let loading=false;
+  async function refresh(action='list',slotId=null,startTime=null){
+    if(loading)return;
+    loading=true;
+    dialog.querySelectorAll('button:not([data-advisory-dismiss])').forEach(button=>button.disabled=true);
+    try{
+      const {data,error}=await sb.rpc('planner_advisory_agenda',{action,slot_id:slotId,start_time:startTime});
+      if(error)throw error;
+      list.innerHTML=data.map(slot=>mptAdvisorySlot(slot,manager,paymentId)).join('');
+      status.textContent=data.length?'':'Nenhum horário disponível no momento.';
+    }catch(error){
+      status.textContent=error.message||'Não foi possível atualizar a agenda. Tente novamente.';
+    }finally{
+      loading=false;
+      dialog.querySelectorAll('button').forEach(button=>button.disabled=false);
+    }
+  }
+  dialog.addEventListener('submit',async event=>{
+    event.preventDefault();
+    const start=new FormData(event.target).get('start');
+    if(start)await refresh('publish',null,new Date(start+':00-03:00').toISOString());
+  });
+  dialog.addEventListener('click',async event=>{
+    const button=event.target.closest('button');
+    if(!button)return;
+    if(button.hasAttribute('data-advisory-dismiss'))dialog.close();
+    if(button.hasAttribute('data-advisory-copy')){
+      try{await navigator.clipboard.writeText(MPT_V5_PIX_KEY);status.textContent='Chave Pix copiada.';}
+      catch{status.textContent='Copie a chave Pix exibida acima.';}
+    }
+    if(button.dataset.advisoryAction){
+      if(button.dataset.advisoryAction==='close'&&!window.confirm('Encerrar este horário?'))return;
+      await refresh(button.dataset.advisoryAction,button.dataset.advisorySlot);
+    }
+  });
+  dialog.showModal();
+  refresh();
+}
+
+document.addEventListener('click',event=>{
+  if(event.target.closest('[data-open-advisory-agenda]'))mptOpenAdvisoryAgenda();
+});
+
+const mptAdvisoryBaseRender=render;
+render=function(){
+  mptAdvisoryBaseRender();
+  const id=new URLSearchParams(location.search).get('assessoria');
+  if(id&&state.session&&state.role!=='admin'&&!mptAdvisoryDeepLinkOpened){
+    mptAdvisoryDeepLinkOpened=true;
+    mptOpenAdvisoryAgenda(id);
+  }
+};
