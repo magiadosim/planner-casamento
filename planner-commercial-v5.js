@@ -154,7 +154,7 @@ function mptV5AdminClaimsPanel(){
 const mptV5BaseAdminView=adminView;
 adminView=function(){
   const html=mptV5BaseAdminView();
-  return html.replace('<div class="grid grid-4 planner-admin-kpis">','<section class="card card-pad"><h2>Assessoria Personalizada</h2><button class="btn-secondary" type="button" data-open-advisory-agenda>Gerenciar agenda da assessoria</button></section>'+plannerSignupControl()+plannerAdminCreateForm()+plannerClientSearchView()+mptV5AdminClaimsPanel()+'<div class="grid grid-4 planner-admin-kpis">');
+  return html.replace('<div class="grid grid-4 planner-admin-kpis">','<div class="action-row"><button type="button" class="btn-primary" data-open-couple-profiles>Editar perfis dos casais</button></div><section class="card card-pad"><h2>Assessoria Personalizada</h2><button class="btn-secondary" type="button" data-open-advisory-agenda>Gerenciar agenda da assessoria</button></section>'+plannerSignupControl()+plannerAdminCreateForm()+plannerClientSearchView()+mptV5AdminClaimsPanel()+'<div class="grid grid-4 planner-admin-kpis">');
 };
 
 const mptV5BaseLoadData=loadData;
@@ -524,7 +524,7 @@ function plannerAdminCreateForm(){
 
 function plannerAdminEditForm(client){
   return `<details>
-    <summary>Editar dados do cliente</summary>
+    <summary>Editar perfil do casal</summary>
     <form data-planner-admin-client-form data-edit-client-id="${esc(client.id)}">
       <div class="planner-admin-grid">
         <label class="field">Nome<input class="input" name="client_name" required maxlength="120" value="${esc(client.full_name||'')}"></label>
@@ -912,3 +912,19 @@ document.addEventListener('click',async event=>{
     console.warn('Não foi possível consultar novos cadastros.',error);
   }
 })();
+
+document.addEventListener('click',event=>{
+  if(state.role!=='admin'||!event.target.closest('[data-open-couple-profiles]'))return;
+  function focusClientSearch(){
+    const input=document.getElementById('planner-client-search');
+    if(!input)return;
+    input.focus({preventScroll:true});
+    input.scrollIntoView({block:'center'});
+  }
+  if(route()==='admin'){
+    focusClientSearch();
+  }else{
+    window.addEventListener('hashchange',()=>requestAnimationFrame(focusClientSearch),{once:true});
+    goto('admin');
+  }
+});
