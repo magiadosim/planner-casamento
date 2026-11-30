@@ -342,7 +342,7 @@ function mptHoneymoonView(){
 const mptHoneyBaseLoadData=loadData;
 loadData=async function(){
   await mptHoneyBaseLoadData();
-  if(!state.session||state.role==='admin'||!state.wedding)return;
+  if(!state.session||(state.role==='admin'&&!plannerWeddingWorkspace())||!state.wedding)return;
   if(!hasFeature('lua-de-mel')){state.honeymoonProfile=null;state.honeymoonItinerary=[];state.honeymoonReservations=[];state.honeymoonChecklist=[];state.honeymoonEstimates=[];return;}
   const id=state.wedding.id;
   const results=await Promise.all([
@@ -357,7 +357,7 @@ loadData=async function(){
 
 const mptHoneyBaseViewFor=viewFor;
 viewFor=function(r){
-  if(state.role==='client'&&r==='lua-de-mel'&&hasFeature('lua-de-mel'))return mptHoneymoonView();
+  if((state.role==='client'||plannerWeddingWorkspace())&&r==='lua-de-mel'&&hasFeature('lua-de-mel'))return mptHoneymoonView();
   return mptHoneyBaseViewFor(r);
 };
 
