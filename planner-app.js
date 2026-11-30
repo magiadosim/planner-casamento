@@ -311,7 +311,12 @@ function scrollControls(){
   </div>`;
 }
 
+function plannerWeddingWorkspace(){
+  return state.role==='admin'&&Boolean(state.managedWeddingClientId);
+}
+
 function shellView(r,content){
+  const managing=plannerWeddingWorkspace();
   const active=r.startsWith('fornecedores/')?'fornecedores':r;
   const displayName=state.profile?.full_name||(state.role==='admin'?'Assessoria':'Cliente');
   const first=(displayName||'A').trim()[0]?.toUpperCase()||'A';
@@ -322,7 +327,7 @@ function shellView(r,content){
   };
 
   let navHtml='';
-  if(state.role==='admin'){
+  if(state.role==='admin'&&!managing){
     navHtml=[
       ['admin','Clientes','admin',null],
       ['planos','Planos e liberações','check',null]
@@ -360,7 +365,7 @@ function shellView(r,content){
 
   const festaMobileActive=['festa-casamento',...weddingPartyNav.map(x=>x[0])].includes(active);
   const moreMobileActive=!['dashboard','checklist','convidados','financeiro'].includes(active);
-  const mobileNavHtml=state.role==='admin'
+  const mobileNavHtml=state.role==='admin'&&!managing
     ? [['admin','Clientes','admin'],['planos','Planos','check'],['perfil','Perfil','user']]
       .map(([k,l,i])=>`<a href="#/${k}" class="${active===k?'active':''}">${icons[i]}<span>${l}</span></a>`).join('')
     : `
@@ -371,7 +376,7 @@ function shellView(r,content){
       <button type="button" class="mobile-more-trigger ${moreMobileActive?'active':''}" id="mobile-more-open" aria-label="Abrir mais opções">${icons.menu}<span>Mais</span></button>
     `;
 
-  const mobileMoreSheet=state.role==='client'?`
+  const mobileMoreSheet=(state.role==='client'||managing)?`
     <div class="mobile-more-backdrop" id="mobile-more-backdrop" hidden>
       <section class="mobile-more-sheet" role="dialog" aria-modal="true" aria-label="Mais opções">
         <div class="mobile-more-handle"></div>
@@ -383,24 +388,24 @@ function shellView(r,content){
           <div class="mobile-more-section">
             <div class="mobile-more-section-title">Planejamento</div>
             <div class="mobile-more-grid">
-              ${[['festa-casamento','Meu casamento','heart'],['fornecedores','Fornecedores','users'],['cronograma','Cronograma','calendar'],['documentos','Documentos','file'],['checklist','Checklist','check'],['perfil','Configurações','user'],['suporte','Ajuda','meeting'],['cerimonial','Cerimonial','calendar'],['organizacao-casa','Casa','home'],['lua-de-mel','Lua de Mel','heart'],['reunioes','Reuniões','meeting'],['outros-gastos','Outros gastos','money'],['meus-dados','Planilha de gastos','file']].map(([key,label,icon])=>`<a class="mobile-more-item ${active===key?'active':''}" href="#/${key}"><span class="mobile-more-icon">${icons[icon]}</span><span>${label}</span></a>`).join('')}
+              ${[['festa-casamento','Meu casamento','heart'],['fornecedores','Fornecedores','users'],['cronograma','Cronograma','calendar'],['documentos','Documentos','file'],['checklist','Checklist','check'],['perfil','Configurações','user'],['suporte','Ajuda','meeting'],['cerimonial','Cerimonial','calendar'],['organizacao-casa','Casa','home'],['lua-de-mel','Lua de Mel','heart'],['reunioes','Reuniões','meeting'],['outros-gastos','Outros gastos','money'],['meus-dados','Planilha de gastos','file']].filter(([key])=>!managing||key!=='suporte').map(([key,label,icon])=>`<a class="mobile-more-item ${active===key?'active':''}" href="#/${key}"><span class="mobile-more-icon">${icons[icon]}</span><span>${label}</span></a>`).join('')}
             </div>
           </div>
-          <div class="mobile-more-section">
+          ${managing?'':`<div class="mobile-more-section">
             <div class="mobile-more-section-title">Conta e ajuda</div>
             <div class="mobile-more-grid">
               <a class="mobile-more-item" href="#/premium"><span class="mobile-more-icon">${icons.check}</span><span>Acesso e serviços</span></a>
               <a class="mobile-more-item" href="#/suporte"><span class="mobile-more-icon">${icons.meeting}</span><span>Suporte</span></a>
-              <a class="mobile-more-item" href="#/perfil"><span class="mobile-more-icon">${icons.user}</span><span>Perfil</span></a>
+              <a class="mobile-more-item" href="#/perfil"><span class="mobile-more-icon">${icons.user}</span><span>${managing?'Dados do casamento':'Perfil'}</span></a>
             </div>
-          </div>
+          </div>`}
           <button class="mobile-more-logout" id="mobile-more-logout">${icons.logout}<span>Sair</span></button>
         </div>
       </section>
     </div>
   `:''; 
 
-  return `<div class="app-shell ${state.role==='client'?'client-app-shell':'admin-app-shell'}">
+  return `<div class="app-shell ${state.role==='client'||managing?'client-app-shell':'admin-app-shell'}">
     <aside class="sidebar">
       <div class="sidebar-brand"><div class="sidebar-logo"><img src="${LOGO_URL}" alt="Magia Para Todos"></div><div class="sidebar-name">Magia Para<br>Todos</div></div>
       <nav class="nav">${navHtml}</nav>
@@ -416,6 +421,7 @@ function shellView(r,content){
         <div class="topbar-label small muted">${state.role==='admin'?'Administração do Planner':'Área dos Noivos'} — <strong>Magia Para Todos</strong></div>
         <div class="topbar-right"><button class="icon-btn" aria-label="Notificações">${icons.bell}</button><div class="profile-chip"><div class="avatar">${first}</div><span class="small">${esc(displayName)}</span></div></div>
       </header>
+      ${managing?`<div class="card card-pad"><strong>Gerenciando ${esc(state.wedding?.couple_name||'casamento')}</strong><div class="action-row"><button type="button" class="btn-secondary" data-close-managed-wedding>Voltar para clientes</button></div></div>`:''}
       ${pageNavigationControls(r)}
       ${content}
     </main>
@@ -652,7 +658,7 @@ function plansView(){
 }
 
 function viewFor(r){
-  if(state.role==='admin'){
+  if(state.role==='admin'&&!plannerWeddingWorkspace()){
     if(r==='planos')return plansView();
     if(r==='perfil')return profileView();
     return adminView();
@@ -753,6 +759,13 @@ async function loadData(){
   const pf=planFeatureRes.data||[];
   state.plans=state.plans.map(p=>({...p,features:pf.filter(x=>x.plan_id===p.id).map(x=>x.feature_slug)}));
 
+  if(plannerWeddingWorkspace()){
+    const {data,error}=await sb.from('weddings').select('*').eq('client_user_id',state.managedWeddingClientId).maybeSingle();
+    state.wedding=error?null:data;
+    if(state.wedding)await loadClientModules();
+    return;
+  }
+
   if(state.role==='admin'){
     const [profiles,weddings,access,notes,overrides]=await Promise.all([
       safeQuery(sb.from('profiles').select('*').eq('role','client').order('created_at',{ascending:false})),
@@ -815,7 +828,8 @@ function render(){
   if(state.loading){app.innerHTML=loadingView();return;}
   if(!state.session){app.innerHTML=authView();bind();return;}
   let r=route();
-  if(state.role==='admin'&&r==='dashboard'){r='admin';}
+  if(plannerWeddingWorkspace()&&['admin','planos','chamados','suporte','premium'].includes(r))r='dashboard';
+  if(state.role==='admin'&&!plannerWeddingWorkspace()&&r==='dashboard'){r='admin';}
   if(state.role!=='admin'&&['admin','planos'].includes(r)){r='dashboard';}
   const content=state.role!=='admin'&&state.access?.access_status!=='active'
     ? accessBlockedView()
@@ -1023,6 +1037,7 @@ function bind(){
   });
 
   const logout=async()=>{
+    state.managedWeddingClientId=null;
     await sb.auth.signOut();
     state.session=null;state.user=null;state.profile=null;state.wedding=null;state.access=null;state.role='client';state.authMode='signup';
     location.hash='';
